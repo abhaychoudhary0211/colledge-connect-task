@@ -4,10 +4,36 @@ import taskRoutes from './routes/taskRoutes.js';
 
 const app = express();
 
+function normalizeOrigin(origin) {
+  return origin.trim().replace(/\/$/, '');
+}
+
+function getAllowedOrigins() {
+  const configuredOrigins = [process.env.CLIENT_URL, process.env.CLIENT_URLS]
+    .flatMap((value) => (value ? value.split(',') : []))
+    .map(normalizeOrigin)
+    .filter(Boolean);
+
+  return new Set(configuredOrigins);
+}
+
 app.use(express.json());
 app.use(
   cors({
-    origin: process.env.CLIENT_URL ? [process.env.CLIENT_URL] : true,
+    origin(requestOrigin, callback) {
+      const allowedOrigins = getAllowedOrigins();
+
+      if (!requestOrigin || allowedOrigins.size === 0) {
+        return callback(null, true);
+      }
+
+      if (allowedOrigins.has(normalizeOrigin(requestOrigin))) {
+        return callback(null, true);
+      }
+
+      console.warn(`CORS blocked for origin: ${requestOrigin}. Allowed: ${[...allowedOrigins].join(', ')}`);
+      return callback(new Error(`CORS blocked for origin: ${requestOrigin}`));
+    },
   }),
 );
 
